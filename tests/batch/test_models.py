@@ -27,6 +27,11 @@ class TestTranscriptFilteringConfigToDict:
         result = config.to_dict()
         assert "transcript_filtering_config" not in result
 
+    def test_remove_disfluencies_omitted_when_unset(self):
+        config = TranscriptionConfig(transcript_filtering_config=TranscriptFilteringConfig())
+        result = config.to_dict()
+        assert result["transcript_filtering_config"] == {}
+
     def test_replacements_serialized(self):
         replacements = [{"from": "um", "to": ""}, {"from": "uh", "to": ""}]
         config = TranscriptionConfig(
@@ -34,7 +39,6 @@ class TestTranscriptFilteringConfigToDict:
         )
         result = config.to_dict()
         assert result["transcript_filtering_config"] == {
-            "remove_disfluencies": False,
             "replacements": replacements,
         }
 
@@ -97,7 +101,6 @@ class TestTranscriptFilteringConfigFromDict:
         tfc = job_config.transcription_config.transcript_filtering_config
         assert isinstance(tfc, TranscriptFilteringConfig)
         assert tfc.replacements == replacements
-        assert tfc.remove_disfluencies is False
 
     def test_dict_with_replacements_and_remove_disfluencies_deserializes(self):
         replacements = [{"from": "gonna", "to": "going to"}]

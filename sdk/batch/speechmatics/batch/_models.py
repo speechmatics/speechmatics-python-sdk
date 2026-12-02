@@ -326,9 +326,15 @@ class AudioEventsConfig:
 
 @dataclass
 class TranscriptFilteringConfig:
-    """Configuration for transcript filtering."""
+    """Configuration for transcript filtering.
 
-    remove_disfluencies: bool = False
+    Attributes:
+        remove_disfluencies: Whether to remove disfluencies from the transcript. None (the default) leaves it to
+            the server's default.
+        replacements: Replacements to make in the transcript, as {"from": ..., "to": ...} pairs.
+    """
+
+    remove_disfluencies: Optional[bool] = None
     replacements: Optional[list[dict[str, str]]] = None
 
     def to_dict(self) -> dict[str, Any]:
