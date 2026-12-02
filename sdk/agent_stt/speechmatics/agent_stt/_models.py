@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from dataclasses import field
 from enum import Enum
+from math import isfinite
 from typing import Any
 from typing import Optional
 from typing import Union
@@ -136,22 +137,56 @@ class TurnConfig:
     Attributes:
         turn_detection_mode: Which mechanism closes a turn: the service's VAD, or the
             application.
+        min_turn_silence: Seconds of silence after speech ends that the VAD waits for before it
+            ends the turn. A longer wait suits speakers who pause mid-thought, at the cost of
+            each turn closing later. The service allows up to 3 seconds and defaults to 0.2
+            when this is None. Only the VAD closes turns on its own, so setting it with
+            `TurnDetectionMode.EXTERNAL` raises ValueError.
+
+    Raises:
+        ValueError: If `min_turn_silence` is not a positive, finite number, or is set with
+            `TurnDetectionMode.EXTERNAL`.
 
     Examples:
         External endpointing (Pipecat, LiveKit):
             >>> turn_config = TurnConfig(turn_detection_mode=TurnDetectionMode.EXTERNAL)
+
+        Wait for a second of silence before ending a turn:
+            >>> turn_config = TurnConfig(min_turn_silence=1.0)
     """
 
     turn_detection_mode: TurnDetectionMode = TurnDetectionMode.VAD
+    min_turn_silence: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        # The mode decides which of the other fields apply, so each mode validates its own.
+        if self.turn_detection_mode is TurnDetectionMode.VAD:
+            self._validate_vad()
+        elif self.turn_detection_mode is TurnDetectionMode.EXTERNAL:
+            self._validate_external()
+
+    def _validate_vad(self) -> None:
+        if self.min_turn_silence is None:
+            return
+        if isinstance(self.min_turn_silence, bool) or not isinstance(self.min_turn_silence, (int, float)) or not isfinite(self.min_turn_silence) or self.min_turn_silence <= 0:
+            raise ValueError(f"'min_turn_silence' must be a positive number of seconds, got {self.min_turn_silence!r}.")
+
+    def _validate_external(self) -> None:
+        if self.min_turn_silence is not None:
+            raise ValueError("'min_turn_silence' is not supported with TurnDetectionMode.EXTERNAL.")
 
     def to_dict(self) -> dict[str, Any]:
         """
         Convert to the wire form of `StartRecognition.turn_config`.
 
         Returns:
-            The turn-taking config the service reads. The VAD itself is not tunable from here.
+            The turn-taking config the service reads. `min_turn_silence` is left out when None,
+            so the service applies its own default.
         """
-        return {"turn_detection_mode": self.turn_detection_mode.value}
+        result: dict[str, Any] = {"turn_detection_mode": self.turn_detection_mode.value}
+        if self.min_turn_silence is not None:
+            result["min_turn_silence"] = self.min_turn_silence
+        return result
 
 
 @dataclass

@@ -69,6 +69,20 @@ The flushed segment comes back as a normal `AddSegment`.
 What decides that is entirely yours - a VAD, an ML turn model, or a push-to-talk button. The SDK
 only cares that something calls `finalize()`.
 
+### How long the VAD waits
+
+With `TurnDetectionMode.VAD`, the service ends a turn after 0.2 seconds of silence. That is quick
+for speakers who pause mid-thought, so the turn can close before they finish. Set
+`min_turn_silence` to make the VAD wait longer, up to 3 seconds:
+
+```python
+turn_config = TurnConfig(min_turn_silence=1.0)
+```
+
+A longer wait means each turn closes later by the same amount, so raise it only as far as your
+speakers need. It is fixed for the life of the session, and `TurnConfig` raises `ValueError` if
+you set it with `TurnDetectionMode.EXTERNAL`, since there is no VAD wait to set.
+
 ## Session output
 
 Every server message is dispatched to your handlers and also kept on the client:
@@ -113,6 +127,7 @@ Turn taking is configured separately, and is fixed for the life of the session:
 | Config | Field | Meaning |
 | --- | --- | --- |
 | `TurnConfig` | `turn_detection_mode` | `TurnDetectionMode.VAD` (default) or `TurnDetectionMode.EXTERNAL` |
+| `TurnConfig` | `min_turn_silence` | Seconds of silence the VAD waits for before ending a turn. Defaults to 0.2 service-side, up to 3. VAD mode only |
 
 `model` takes an Agent STT `Model` and defaults to `DEFAULT_MODEL` (`Model.LINDEN_1`):
 

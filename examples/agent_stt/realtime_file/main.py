@@ -45,6 +45,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--turn-seconds", type=float, default=5.0, help="fake turn length, --turn-detection external only"
     )
+    parser.add_argument(
+        "--min-turn-silence",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help="seconds of silence the VAD waits for before ending a turn (service default 0.2, up to 3), --turn-detection vad only",
+    )
     parser.add_argument("--no-partials", action="store_true")
     parser.add_argument(
         "--emit-sentences",
@@ -85,7 +92,10 @@ def build_client(args: argparse.Namespace, clock: Clock, sample_rate: int) -> Ag
         enable_partials=not args.no_partials,
         emit_sentences=args.emit_sentences or None,
     )
-    turn_config = TurnConfig(turn_detection_mode=TurnDetectionMode(args.turn_detection))
+    turn_config = TurnConfig(
+        turn_detection_mode=TurnDetectionMode(args.turn_detection),
+        min_turn_silence=args.min_turn_silence,
+    )
 
     audio_format = AudioFormat(
         encoding=AudioEncoding.PCM_S16LE,

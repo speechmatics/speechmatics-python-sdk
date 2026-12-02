@@ -14,6 +14,28 @@ def test_external_mode_selects_external_turn_detection():
     assert TurnConfig(turn_detection_mode=TurnDetectionMode.EXTERNAL).to_dict() == {"turn_detection_mode": "external"}
 
 
+def test_min_turn_silence_omitted_by_default():
+    """Left out so the service applies its own default of 0.2 seconds."""
+    assert "min_turn_silence" not in TurnConfig().to_dict()
+
+
+@pytest.mark.parametrize("value", [0.5, 1, 3.0])
+def test_min_turn_silence_sent_when_set(value):
+    assert TurnConfig(min_turn_silence=value).to_dict() == {"turn_detection_mode": "vad", "min_turn_silence": value}
+
+
+def test_min_turn_silence_conflicts_with_external_mode():
+    """The service closes the session with 1008 for this, so fail before connecting."""
+    with pytest.raises(ValueError, match="EXTERNAL"):
+        TurnConfig(turn_detection_mode=TurnDetectionMode.EXTERNAL, min_turn_silence=1.0)
+
+
+@pytest.mark.parametrize("value", [0, -0.5, float("nan"), float("inf"), True, "1.0"])
+def test_min_turn_silence_rejects_values_that_are_not_a_positive_number(value):
+    with pytest.raises(ValueError, match="min_turn_silence"):
+        TurnConfig(min_turn_silence=value)
+
+
 def test_turn_detection_is_not_in_the_transcription_config():
     """transcription_config is additionalProperties: false, so neither key may appear there."""
     config = TranscriptionConfig(language="en").to_dict()
