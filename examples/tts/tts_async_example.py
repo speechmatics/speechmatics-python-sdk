@@ -1,13 +1,13 @@
 import os
 import asyncio
 
-import wave 
+import wave
 from pathlib import Path
 
 from speechmatics.tts import AsyncClient, Voice, OutputFormat
 
-    
-# Set configuration 
+
+# Set configuration
 TEXT = "Welcome to the future of audio generation from text!"
 VOICE = Voice.SARAH
 OUTPUT_FORMAT = OutputFormat.RAW_PCM_16000
@@ -30,19 +30,19 @@ async def save_audio_to_wav(audio_data: bytes,
 # Generate speech from text and save to WAV file
 async def main():
     print(f"Generating speech from text: {TEXT}")
-    
+
     try:
         async with AsyncClient() as client:
             async with await client.generate(
                 text=TEXT,
                 voice=VOICE,
                 output_format=OUTPUT_FORMAT
-            ) as response:           
+            ) as response:
                 # Process the response in chunks and save to WAV
                 audio_chunks = []
                 async for chunk in response.content.iter_chunked(1024):
                     audio_chunks.append(chunk)
-                
+
                 # Combine chunks and save to WAV
                 audio_data = b''.join(audio_chunks)
                 await save_audio_to_wav(audio_data, OUTPUT_FILE)
