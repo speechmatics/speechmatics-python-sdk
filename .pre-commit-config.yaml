@@ -42,7 +42,7 @@ repos:
         args:
           [--ignore-missing-imports, --warn-unused-configs, --show-error-codes]
         additional_dependencies:
-          [websockets, aiohttp, structlog, types-aiofiles]
+          ["websockets<14", aiohttp, structlog, types-aiofiles]
 
   - repo: https://github.com/pycqa/bandit
     rev: 1.7.5
