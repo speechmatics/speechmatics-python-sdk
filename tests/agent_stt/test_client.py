@@ -336,6 +336,34 @@ async def test_emit_sentences_absent_when_not_asked_for(client, monkeypatch):
     assert "emit_sentences" not in transport.messages[0]["transcription_config"]
 
 
+@pytest.mark.asyncio
+async def test_min_turn_silence_reaches_start_recognition(client, monkeypatch):
+    """The value is the session's VAD wait, so assert it lands in turn_config beside the mode."""
+    transport = StubTransport()
+    client._transport = transport
+    monkeypatch.setattr(client, "_ws_connect", _noop)
+    monkeypatch.setattr(client, "_wait_recognition_started", _noop)
+
+    await client.start_session(
+        transcription_config=TranscriptionConfig(language="en"), turn_config=TurnConfig(min_turn_silence=1.0)
+    )
+
+    assert transport.messages[0]["turn_config"] == {"turn_detection_mode": "vad", "min_turn_silence": 1.0}
+    assert "min_turn_silence" not in transport.messages[0]["transcription_config"]
+
+
+@pytest.mark.asyncio
+async def test_min_turn_silence_absent_when_not_asked_for(client, monkeypatch):
+    transport = StubTransport()
+    client._transport = transport
+    monkeypatch.setattr(client, "_ws_connect", _noop)
+    monkeypatch.setattr(client, "_wait_recognition_started", _noop)
+
+    await client.start_session(transcription_config=TranscriptionConfig(language="en"))
+
+    assert "min_turn_silence" not in transport.messages[0]["turn_config"]
+
+
 def test_session_info_tracks_the_request_id_across_sessions(client):
     """RT mints a fresh request_id per session; session_info must not keep the first one."""
     start_session(client)
