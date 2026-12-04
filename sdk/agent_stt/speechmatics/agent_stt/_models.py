@@ -168,7 +168,12 @@ class TurnConfig:
     def _validate_vad(self) -> None:
         if self.min_turn_silence is None:
             return
-        if isinstance(self.min_turn_silence, bool) or not isinstance(self.min_turn_silence, (int, float)) or not isfinite(self.min_turn_silence) or self.min_turn_silence <= 0:
+        if (
+            isinstance(self.min_turn_silence, bool)
+            or not isinstance(self.min_turn_silence, (int, float))
+            or not isfinite(self.min_turn_silence)
+            or self.min_turn_silence <= 0
+        ):
             raise ValueError(f"'min_turn_silence' must be a positive number of seconds, got {self.min_turn_silence!r}.")
 
     def _validate_external(self) -> None:
