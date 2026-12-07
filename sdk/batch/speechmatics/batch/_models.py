@@ -92,6 +92,94 @@ class FormatType(str, Enum):
     SRT = "srt"
 
 
+class RedactionEntityClass(str, Enum):
+    """
+    Entity classes that can be redacted with PII Redaction.
+
+    Each value is either a group (e.g. ``PII``, ``PCI``, ``HEALTH``, ``GDPR``) or a
+    specific entity type (e.g. ``NAME_GIVEN``, ``DOB``, ``CREDIT_CARD``). A general
+    type such as ``NAME`` or ``LOCATION`` also covers its more specific types
+    (e.g. ``NAME_GIVEN``, ``LOCATION_CITY``).
+
+    ``RedactionConfig.entity_classes`` also accepts plain strings, so classes added
+    to the API after this SDK version was released can still be used.
+    """
+
+    # Groups
+    PII = "pii"
+    PCI = "pci"
+    HEALTH = "health"
+    GDPR = "gdpr"
+    GDPR_SENSITIVE = "gdpr_sensitive"
+    HIPAA_SAFE_HARBOR = "hipaa_safe_harbor"
+    CPRA = "cpra"
+    QUEBEC_PRIVACY_ACT = "quebec_privacy_act"
+    APPI = "appi"
+    APPI_SENSITIVE = "appi_sensitive"
+
+    # Specific entity types
+    ACCOUNT_NUMBER = "account_number"
+    AGE = "age"
+    DATE = "date"
+    DATE_INTERVAL = "date_interval"
+    DOB = "dob"
+    DRIVER_LICENSE = "driver_license"
+    DURATION = "duration"
+    EMAIL_ADDRESS = "email_address"
+    EVENT = "event"
+    FILENAME = "filename"
+    GENDER = "gender"
+    HEALTHCARE_NUMBER = "healthcare_number"
+    IP_ADDRESS = "ip_address"
+    LANGUAGE = "language"
+    LOCATION = "location"
+    LOCATION_ADDRESS = "location_address"
+    LOCATION_ADDRESS_STREET = "location_address_street"
+    LOCATION_CITY = "location_city"
+    LOCATION_COORDINATE = "location_coordinate"
+    LOCATION_COUNTRY = "location_country"
+    LOCATION_STATE = "location_state"
+    LOCATION_ZIP = "location_zip"
+    MARITAL_STATUS = "marital_status"
+    MONEY = "money"
+    NAME = "name"
+    NAME_FAMILY = "name_family"
+    NAME_GIVEN = "name_given"
+    NAME_MEDICAL_PROFESSIONAL = "name_medical_professional"
+    NUMERICAL_PII = "numerical_pii"
+    OCCUPATION = "occupation"
+    ORGANIZATION = "organization"
+    ORGANIZATION_ID = "organization_id"
+    ORGANIZATION_MEDICAL_FACILITY = "organization_medical_facility"
+    ORIGIN = "origin"
+    PASSPORT_NUMBER = "passport_number"
+    PASSWORD = "password"
+    PHONE_NUMBER = "phone_number"
+    PHYSICAL_ATTRIBUTE = "physical_attribute"
+    POLITICAL_AFFILIATION = "political_affiliation"
+    RELIGION = "religion"
+    SEXUALITY = "sexuality"
+    SSN = "ssn"
+    SSN_IN_AADHAAR = "ssn_in_aadhaar"
+    TIME = "time"
+    URL = "url"
+    USERNAME = "username"
+    VEHICLE_ID = "vehicle_id"
+    ZODIAC_SIGN = "zodiac_sign"
+    BLOOD_TYPE = "blood_type"
+    CONDITION = "condition"
+    DOSE = "dose"
+    DRUG = "drug"
+    INJURY = "injury"
+    MEDICAL_PROCESS = "medical_process"
+    STATISTICS = "statistics"
+    BANK_ACCOUNT = "bank_account"
+    CREDIT_CARD = "credit_card"
+    CREDIT_CARD_EXPIRATION = "credit_card_expiration"
+    CVV = "cvv"
+    ROUTING_NUMBER = "routing_number"
+
+
 _UNSET = cast(Model, object())
 
 
@@ -131,6 +219,14 @@ class TranscriptionConfig:
             specified in ``language_hints``. This is also what happens when it is left unset.
             ``False`` is reserved for biasing recognition toward the hinted languages while still
             allowing other languages to be detected, which the models do not implement yet.
+        entities_config: Configuration for Entity Detection. Set
+            ``EntitiesConfig(detect_advanced_entities=True)`` together with ``enable_entities=True``
+            to detect entities such as names, dates of birth and credit card numbers.
+        enable_redaction: Enable PII Redaction: matching entity values are replaced throughout the
+            transcript with a label based on their entity class (e.g. "[name_given]"). Must be set
+            together with ``redaction_config``.
+        redaction_config: Configuration for PII Redaction, specifying which entity classes to redact.
+            Required, and only applied, when ``enable_redaction`` is True.
     """
 
     language: str = "en"
@@ -151,6 +247,9 @@ class TranscriptionConfig:
     operating_point: Optional[OperatingPoint] = None
     language_hints: Optional[list[str]] = None
     language_hints_strict: Optional[bool] = None
+    entities_config: Optional[EntitiesConfig] = None
+    enable_redaction: Optional[bool] = None
+    redaction_config: Optional[RedactionConfig] = None
 
     def __post_init__(self) -> None:
         if self.model is not _UNSET and self.operating_point is not None:
@@ -172,6 +271,10 @@ class TranscriptionConfig:
             result["transcript_filtering_config"] = self.transcript_filtering_config.to_dict()
         if self.audio_filtering_config is not None:
             result["audio_filtering_config"] = self.audio_filtering_config.to_dict()
+        if self.entities_config is not None:
+            result["entities_config"] = self.entities_config.to_dict()
+        if self.redaction_config is not None:
+            result["redaction_config"] = self.redaction_config.to_dict()
         return result
 
 
@@ -354,6 +457,44 @@ class AudioFilteringConfig:
 
 
 @dataclass
+class EntitiesConfig:
+    """Configuration for Entity Detection.
+
+    Attributes:
+        detect_advanced_entities: Must be set together with ``enable_entities=True``. When True,
+            Entity Detection is used instead of smart formatting entities: entities such as names,
+            dates of birth and credit card numbers are returned, each with its specific
+            ``entity_class`` (e.g. "name_given", "dob"). Spoken and written forms are not available
+            with Entity Detection.
+    """
+
+    detect_advanced_entities: Optional[bool] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to dictionary, excluding None values."""
+        return {k: v for k, v in asdict(self).items() if v is not None}
+
+
+@dataclass
+class RedactionConfig:
+    """Configuration for PII Redaction.
+
+    Attributes:
+        entity_classes: Entity classes to redact. Each value is either a group (e.g. "pii", "pci",
+            "health", "gdpr") or a specific entity type (e.g. "name_given", "dob", "credit_card"),
+            and the two can be mixed. Accepts ``RedactionEntityClass`` values or plain strings.
+    """
+
+    entity_classes: list[Union[RedactionEntityClass, str]]
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to dictionary, with entity classes as plain strings."""
+        return {
+            "entity_classes": [ec.value if isinstance(ec, RedactionEntityClass) else ec for ec in self.entity_classes]
+        }
+
+
+@dataclass
 class JobConfig:
     """
     Complete configuration for batch transcription jobs.
@@ -439,6 +580,10 @@ class JobConfig:
                 )
             if "audio_filtering_config" in tc_data and isinstance(tc_data["audio_filtering_config"], dict):
                 tc_data["audio_filtering_config"] = AudioFilteringConfig(**tc_data["audio_filtering_config"])
+            if "entities_config" in tc_data and isinstance(tc_data["entities_config"], dict):
+                tc_data["entities_config"] = EntitiesConfig(**tc_data["entities_config"])
+            if "redaction_config" in tc_data and isinstance(tc_data["redaction_config"], dict):
+                tc_data["redaction_config"] = RedactionConfig(**tc_data["redaction_config"])
             transcription_config = TranscriptionConfig(**tc_data)
 
         alignment_config = None
@@ -758,7 +903,12 @@ class SpokenFormRecognitionResult:
 
 @dataclass
 class RecognitionResult:
-    """An ASR job output item. The primary item types are `word` and `punctuation`. Other item types may be present, for example to provide semantic information of different forms."""
+    """An ASR job output item. The primary item types are `word` and `punctuation`. Other item types may be present, for example to provide semantic information of different forms.
+
+    For `entity` results, `entity_class` is the class the entity was formatted as, e.g. "date" or "money" with
+    smart formatting entities, or the specific Entity Detection class (e.g. "name_given", "dob") with Entity
+    Detection or PII Redaction.
+    """
 
     type: str
     start_time: float
@@ -770,6 +920,7 @@ class RecognitionResult:
     attaches_to: Optional[str] = None
     written_form: Optional[list[WrittenFormRecognitionResult]] = None
     spoken_form: Optional[list[SpokenFormRecognitionResult]] = None
+    entity_class: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> RecognitionResult:
@@ -800,6 +951,7 @@ class RecognitionResult:
             attaches_to=data.get("attaches_to"),
             written_form=written_form,
             spoken_form=spoken_form,
+            entity_class=data.get("entity_class"),
         )
 
 

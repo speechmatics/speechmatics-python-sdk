@@ -17,6 +17,7 @@ from ._exceptions import TransportError
 from ._models import AudioFilteringConfig
 from ._models import AutoChaptersConfig
 from ._models import ConnectionConfig
+from ._models import EntitiesConfig
 from ._models import FetchData
 from ._models import FormatType
 from ._models import JobConfig
@@ -31,6 +32,8 @@ from ._models import NotificationContents
 from ._models import NotificationMethod
 from ._models import OperatingPoint
 from ._models import OutputConfig
+from ._models import RedactionConfig
+from ._models import RedactionEntityClass
 from ._models import SentimentAnalysisConfig
 from ._models import SpeakerIdentifier
 from ._models import SummarizationConfig
@@ -53,6 +56,7 @@ __all__ = [
     "ConfigurationError",
     "ConnectionConfig",
     "ConnectionError",
+    "EntitiesConfig",
     "FetchData",
     "FormatType",
     "JobConfig",
@@ -70,6 +74,8 @@ __all__ = [
     "NotificationMethod",
     "OperatingPoint",
     "OutputConfig",
+    "RedactionConfig",
+    "RedactionEntityClass",
     "SentimentAnalysisConfig",
     "SpeakerIdentifier",
     "StaticKeyAuth",
