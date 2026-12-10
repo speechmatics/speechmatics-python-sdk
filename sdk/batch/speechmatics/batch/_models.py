@@ -108,6 +108,8 @@ class TranscriptionConfig:
         output_locale: RFC-5646 language code for transcript output.
         diarization: Type of diarization to use. Options: "none", "speaker".
         additional_vocab: Additional vocabulary for better recognition.
+            For the next-gen models (melia-1, oak-1), each entry's ``content`` is split on whitespace into
+            single words of at most 32 characters.
         punctuation_overrides: Custom punctuation configuration.
         domain: Request a language pack optimized for a specific domain (e.g. 'medical')
         enable_entities: Whether to enable entity detection.
