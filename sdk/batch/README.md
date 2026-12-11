@@ -302,7 +302,7 @@ async def main():
 asyncio.run(main())
 ```
 
-To use redaction alongside `enable_entities=True`, you must also set `entities_config=EntitiesConfig(detect_advanced_entities=True)`. On Melia 1 and Oak 1, `enable_entities` is only accepted with `detect_advanced_entities=True`. See the [API reference](https://docs.speechmatics.com/api-ref/batch/create-a-new-job) for the full list of entity classes.
+To use redaction alongside `enable_entities=True`, you must also set `entities_config=EntitiesConfig(detect_advanced_entities=True)`. On Melia 1 and Oak 1, `enable_entities` is only accepted with `detect_advanced_entities=True`. See the docs for the [full list of entity classes](https://docs.speechmatics.com/speech-to-text/features/entity-detection-classes).
 
 ### Manual Job Management
 
