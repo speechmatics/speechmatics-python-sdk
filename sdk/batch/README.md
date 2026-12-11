@@ -250,6 +250,60 @@ async def main():
 asyncio.run(main())
 ```
 
+### Entity Detection and PII Redaction
+
+Entity Detection finds entities such as names, dates of birth and credit card numbers. Each one is returned as an `entity` result with its specific `entity_class` (e.g. `"name_given"`, `"dob"`). PII Redaction replaces entities of the chosen classes throughout the transcript with a label such as `[name_given]`.
+
+```python
+import asyncio
+from speechmatics.batch import (
+    AsyncClient,
+    EntitiesConfig,
+    JobConfig,
+    JobType,
+    RedactionConfig,
+    RedactionEntityClass,
+    TranscriptionConfig,
+)
+
+async def main():
+    async with AsyncClient(api_key="your-api-key") as client:
+
+        # Entity Detection
+        config = JobConfig(
+            type=JobType.TRANSCRIPTION,
+            transcription_config=TranscriptionConfig(
+                language="en",
+                enable_entities=True,
+                entities_config=EntitiesConfig(detect_advanced_entities=True),
+            ),
+        )
+        result = await client.transcribe("audio.wav", config=config)
+        for r in result.results:
+            if r.type == "entity":
+                print(r.entity_class, r.alternatives[0].content)
+
+        # PII Redaction
+        config = JobConfig(
+            type=JobType.TRANSCRIPTION,
+            transcription_config=TranscriptionConfig(
+                language="en",
+                enable_redaction=True,
+                redaction_config=RedactionConfig(
+                    # Groups and specific entity types can be mixed. Plain strings
+                    # are accepted too, e.g. for classes newer than your SDK version.
+                    entity_classes=[RedactionEntityClass.PII, RedactionEntityClass.CREDIT_CARD],
+                ),
+            ),
+        )
+        result = await client.transcribe("audio.wav", config=config)
+        print(result.transcript_text)  # e.g. "My name is [name_given] [name_family]."
+
+asyncio.run(main())
+```
+
+To use redaction alongside `enable_entities=True`, you must also set `entities_config=EntitiesConfig(detect_advanced_entities=True)`. On Melia 1 and Oak 1, `enable_entities` is only accepted with `detect_advanced_entities=True`. See the docs for the [full list of entity classes](https://docs.speechmatics.com/speech-to-text/features/entity-detection-classes).
+
 ### Manual Job Management
 
 ```python
