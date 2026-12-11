@@ -8,6 +8,7 @@ from typing import Optional
 from ._audio_sources import MultiChanSource
 from ._auth import AuthBase
 from ._base_client import _BaseClient
+from ._exceptions import AudioError
 from ._exceptions import ConfigurationError
 from ._exceptions import TimeoutError
 from ._logging import get_logger
@@ -238,6 +239,11 @@ class AsyncMultiChannelClient(_BaseClient):
                     self._logger.error("Failed to send EndOfChannel message: %s", e)
                 finally:
                     self._eos_sent = True
+        except AudioError:
+            # The session is already open. Close it without EndOfChannel,
+            # so the server does not end it as a complete stream.
+            await self.close()
+            raise
         except Exception as e:
             self._logger.error("Audio producer error: %s", e)
             self._session_done_evt.set()
