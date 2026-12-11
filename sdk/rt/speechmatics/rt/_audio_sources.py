@@ -5,6 +5,7 @@ import inspect
 from collections.abc import AsyncIterator
 from typing import BinaryIO
 
+from ._exceptions import AudioError
 from .constants import CHUNK_SIZE
 
 
@@ -112,7 +113,11 @@ async def _make_iter(fh: BinaryIO, chunk_size: int) -> AsyncIterator[bytes]:
         return await loop.run_in_executor(None, fh.read, chunk_size)
 
     while True:
-        data = await read_chunk()
+        try:
+            data = await read_chunk()
+        except Exception as exc:
+            # Catch all exceptions, not only OSError. For example, a closed file raises ValueError.
+            raise AudioError(f"Failed to read audio source: {exc}") from exc
         if not data:
             break
         yield data

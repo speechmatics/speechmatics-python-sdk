@@ -331,6 +331,11 @@ class AsyncClient(_BaseClient):
             await self.stop_session()
         except asyncio.CancelledError:
             raise
+        except AudioError:
+            # The session is already open. Close it without EndOfStream,
+            # so the server does not end it as a complete stream.
+            await self.close()
+            raise
         except Exception as e:
             self._logger.error("Audio producer error: %s", e)
             self._session_done_evt.set()
