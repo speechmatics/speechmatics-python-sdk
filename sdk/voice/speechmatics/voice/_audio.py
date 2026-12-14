@@ -91,7 +91,7 @@ class AudioBuffer:
         """
 
         # If the right length and buffer zero
-        if len(data) // self._sample_width == self._frame_size and len(self._buffer) == 0:
+        if len(data) == self._frame_bytes and not self._buffer:
             return await self.put_frame(data)
 
         # Add to the buffer
