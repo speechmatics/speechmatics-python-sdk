@@ -90,6 +90,21 @@ async def test_buffer():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("sample_width", [2, 4])
+async def test_buffer_bytes_split_within_sample(sample_width):
+    """A partial sample after a full frame belongs to the next frame."""
+    buffer = AudioBuffer(sample_rate=16000, frame_size=160, sample_width=sample_width)
+    frame_bytes = 160 * sample_width
+    audio = bytes(range(160)) * (2 * sample_width)
+
+    await buffer.put_bytes(audio[: frame_bytes + 1])
+    assert await buffer.get_frames(0, 0.01) == audio[:frame_bytes]
+
+    await buffer.put_bytes(audio[frame_bytes + 1 :])
+    assert await buffer.get_frames(0.01, 0.02) == audio[frame_bytes:]
+
+
+@pytest.mark.asyncio
 async def test_buffer_bytes():
     """Test AudioBuffer with byte payloads"""
 
