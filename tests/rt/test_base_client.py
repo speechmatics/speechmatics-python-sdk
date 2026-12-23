@@ -1,4 +1,5 @@
 import asyncio
+import io
 
 import pytest
 import pytest_asyncio
@@ -7,6 +8,7 @@ from speechmatics.rt import AsyncClient
 from speechmatics.rt import AsyncMultiChannelClient
 from speechmatics.rt import ServerMessageType
 from speechmatics.rt import TimeoutError as RTTimeoutError
+from speechmatics.rt import TranscriptionConfig
 from speechmatics.rt import TranscriptionError
 from speechmatics.rt._exceptions import TransportError
 
@@ -202,3 +204,23 @@ async def test_multi_channel_on_error_logs_the_reason(caplog):
         client.emit(ServerMessageType.ERROR, error_message("Not Authorized"))
 
     assert "Not Authorized" in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("labels", "expected"),
+    [
+        (None, {"customer": b"customer audio", "agent": b"agent audio"}),
+        (["customer", "agent"], {"customer": b"customer audio", "agent": b"agent audio"}),
+        (["Caller", "Support"], {"Caller": b"customer audio", "Support": b"agent audio"}),
+    ],
+)
+async def test_multi_channel_labels_follow_the_order_of_the_sources(labels, expected):
+    """Labels used to be matched to the sources in alphabetical order, so "customer" and "agent"
+    were sent with each other's audio."""
+    client = AsyncMultiChannelClient(api_key=API_KEY)
+    sources = {"customer": io.BytesIO(b"customer audio"), "agent": io.BytesIO(b"agent audio")}
+
+    remapped = client._remap_sources_with_labels(TranscriptionConfig(channel_diarization_labels=labels), sources)
+
+    assert {label: source.read() for label, source in remapped.items()} == expected
