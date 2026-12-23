@@ -318,7 +318,5 @@ class AsyncMultiChannelClient(_BaseClient):
         if transcription_config.channel_diarization_labels is None:
             transcription_config.channel_diarization_labels = list(sources.keys())
 
-        original_keys = sorted(sources.keys())
-        return {
-            label: sources[original_keys[i]] for i, label in enumerate(transcription_config.channel_diarization_labels)
-        }
+        # Labels go with the sources in the order they were passed, not in alphabetical order.
+        return dict(zip(transcription_config.channel_diarization_labels, sources.values()))
