@@ -200,7 +200,8 @@ class AsyncMultiChannelClient(_BaseClient):
 
         This method implements round-robin reading across all channels, ensuring
         fair bandwidth distribution. Each audio chunk is base64-encoded and wrapped
-        in a JSON message with channel identification.
+        in a JSON message with channel identification. After the last EndOfChannel
+        message, waits for the server to finish the session.
 
         Args:
             sources: Dictionary mapping channel IDs to file-like objects
@@ -236,8 +237,12 @@ class AsyncMultiChannelClient(_BaseClient):
                         )
                 except Exception as e:
                     self._logger.error("Failed to send EndOfChannel message: %s", e)
+                    self._session_done_evt.set()
                 finally:
                     self._eos_sent = True
+
+            # The last transcripts arrive after the last EndOfChannel, followed by EndOfTranscript.
+            await self._session_done_evt.wait()
         except Exception as e:
             self._logger.error("Audio producer error: %s", e)
             self._session_done_evt.set()
