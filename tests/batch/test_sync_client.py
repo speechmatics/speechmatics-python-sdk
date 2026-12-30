@@ -475,6 +475,22 @@ class TestSyncClientWaitForCompletion:
 class TestSyncClientEndToEnd:
     """The full submit-and-fetch flow over a mocked HTTP layer."""
 
+    @pytest.mark.parametrize(
+        "content_type",
+        ["Application/JSON; charset=UTF-8", "Application/Vnd.Speechmatics.V2+JSON"],
+    )
+    def test_list_jobs_with_mixed_case_json_content_type(self, content_type):
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={"jobs": [{"id": "j1", "status": "done"}]},
+                headers={"Content-Type": content_type},
+            )
+
+        with Client(api_key="k") as client:
+            client._transport = _transport_with_handler(handler)
+            assert [job.id for job in client.list_jobs()] == ["j1"]
+
     def test_transcribe_with_wait(self):
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.url.params["wait"] == "60"

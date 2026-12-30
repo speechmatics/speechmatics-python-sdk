@@ -353,7 +353,7 @@ class SyncTransport:
 
         content_type = response.headers.get("content-type", "").split(";")[0].strip()
 
-        if content_type in _JSON_CONTENT_TYPES:
+        if content_type.lower() in _JSON_CONTENT_TYPES:
             try:
                 return dict(response.json())
             except ValueError as e:
