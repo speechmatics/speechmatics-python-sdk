@@ -31,6 +31,7 @@ class TurnTaskProcessor:
 
         # Handler id (used to validate tasks)
         self._handler_id = handler_id
+        self._revision = 0
         self._handler_active = False
 
         # Tasks + events
@@ -57,6 +58,11 @@ class TurnTaskProcessor:
             The current handler ID.
         """
         return self._handler_id
+
+    @property
+    def revision(self) -> int:
+        """Change whenever work is added or reset, even within the same turn."""
+        return self._revision
 
     @property
     def handler_active(self) -> bool:
@@ -94,6 +100,7 @@ class TurnTaskProcessor:
             self._tasks[task_name].cancel()
 
         # Add the task to the list
+        self._revision += 1
         self._tasks[task_name] = task
 
         # Wait for the task
@@ -104,15 +111,23 @@ class TurnTaskProcessor:
                 if _handler_id != self._handler_id:
                     return
                 if not self.has_pending_tasks:
-                    asyncio.create_task(self._do_done_callback())
+                    asyncio.create_task(self._do_done_callback(task_name, task))
             except asyncio.CancelledError:
                 pass
 
         # Start the task
         asyncio.create_task(wait_for_task(task))
 
-    async def _do_done_callback(self) -> None:
-        """Do the done callback."""
+    async def _do_done_callback(self, task_name: str, task: asyncio.Task) -> None:
+        """Finish only if this task still belongs to the idle turn."""
+
+        # Speech can resume or replace a timer after its callback was queued.
+        if self._tasks.get(task_name) is not task or self.has_pending_tasks:
+            return
+
+        # Claim the completed tasks before awaiting user code. Several waiters
+        # can observe the same idle turn and queue callbacks together.
+        self._tasks.clear()
 
         # Do the callback
         if self._done_callback:
@@ -129,6 +144,7 @@ class TurnTaskProcessor:
 
     def cancel_tasks(self) -> None:
         """Cancel any pending tasks."""
+        self._revision += 1
         for task in self._tasks.values():
             if not task.done():
                 task.cancel()

@@ -307,7 +307,9 @@ class VoiceAgentClient(AsyncClient):
         self._eou_mode: EndOfUtteranceMode = self._config.end_of_utterance_mode
 
         # Handlers
-        self._turn_handler: TurnTaskProcessor = TurnTaskProcessor(name="turn_handler", done_callback=self.finalize)
+        self._turn_handler: TurnTaskProcessor = TurnTaskProcessor(
+            name="turn_handler", done_callback=lambda: self._schedule_finalize(automatic=True)
+        )
         self._eot_calculation_task: Optional[asyncio.Task] = None
 
         # Uses fixed EndOfUtterance message from STT
@@ -727,29 +729,36 @@ class VoiceAgentClient(AsyncClient):
             end_of_turn: Whether to emit an end of turn message.
         """
 
-        # Clear smart turn cutoff
+        self._schedule_finalize(automatic=False)
+
+    def _schedule_finalize(self, *, automatic: bool) -> None:
+        """A timer can be invalidated by new speech while waiting in the STT queue."""
         self._smart_turn_pending_cutoff = None
+        turn_id = self._turn_handler.handler_id
+        revision = self._turn_handler.revision
+        force = self._config.end_of_turn_config.use_forced_eou
 
-        # Current turn
-        _turn_id = self._turn_handler.handler_id
+        async def finish() -> None:
+            if automatic:
+                if self._closing_session or self._turn_handler.handler_id != turn_id:
+                    return
+                # A forced final without a preceding partial can itself signal
+                # SpeakerStarted and reset the timer. Honor a force already sent.
+                if not force and self._turn_handler.revision != revision:
+                    return
+            await self._emit_segments(finalize=True, is_eou=True)
 
-        # Emit the finalize or use EndOfTurn on demand preview
         async def emit() -> None:
             """Wait for EndOfUtterance if needed, then emit segments."""
 
-            # Forced end of utterance message (only when no speaker is detected)
-            if self._config.end_of_turn_config.use_forced_eou:
-                await self._await_forced_eou()
-
-            # Check if the turn has changed
-            if self._turn_handler.handler_id != _turn_id:
+            if automatic and (self._closing_session or self._turn_handler.revision != revision):
                 return
+            if force:
+                await self._await_forced_eou()
+            if self._turn_handler.handler_id == turn_id:
+                self._stt_message_queue.put_nowait(finish)
 
-            # Emit the segments
-            self._stt_message_queue.put_nowait(lambda: self._emit_segments(finalize=True, is_eou=True))
-
-        # Call async task (only if not already waiting for forced EOU)
-        if not (self._config.end_of_turn_config.use_forced_eou and self._forced_eou_active):
+        if not (force and self._forced_eou_active):
             asyncio.create_task(emit())
 
     # ============================================================================
