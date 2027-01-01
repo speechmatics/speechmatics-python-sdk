@@ -1,4 +1,5 @@
 import asyncio
+from io import BytesIO
 
 import pytest
 import pytest_asyncio
@@ -202,3 +203,74 @@ async def test_multi_channel_on_error_logs_the_reason(caplog):
         client.emit(ServerMessageType.ERROR, error_message("Not Authorized"))
 
     assert "Not Authorized" in caplog.text
+
+
+class EndOfStreamStubTransport(SessionStubTransport):
+    def __init__(self, request_id):
+        super().__init__(request_id)
+        self.eos_received = asyncio.Event()
+
+    async def send_message(self, payload):
+        await super().send_message(payload)
+        if isinstance(payload, str) and '"EndOfStream"' in payload:
+            self.eos_received.set()
+
+
+@pytest.mark.asyncio
+async def test_transcribe_timeout_closes_session_and_allows_retry(client):
+    transport = EndOfStreamStubTransport(client.request_id)
+    client._transport = transport
+    client._build_transport = SessionStubTransport
+    try:
+        with pytest.raises(RTTimeoutError, match="Transcription session timed out"):
+            await client.transcribe(BytesIO(b"audio"), timeout=0.5)
+
+        assert transport.eos_received.is_set()
+        assert transport.closed
+        assert client._recv_task.done()
+        assert client._closed_evt.is_set()
+
+        await client.start_session()
+        assert client._transport is not transport
+        assert client.request_id != transport.request_id
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_transcribe_closes_session(client):
+    transport = EndOfStreamStubTransport(client.request_id)
+    client._transport = transport
+
+    task = asyncio.create_task(client.transcribe(BytesIO(b"audio")))
+    try:
+        await asyncio.wait_for(transport.eos_received.wait(), timeout=1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert transport.closed
+        assert client._recv_task.done()
+        assert client._closed_evt.is_set()
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_successful_transcribe_waits_for_final_transcript(client):
+    transport = EndOfStreamStubTransport(client.request_id)
+    client._transport = transport
+    final_messages = []
+    client.on(ServerMessageType.ADD_TRANSCRIPT, final_messages.append)
+    task = asyncio.create_task(client.transcribe(BytesIO(b"audio")))
+    try:
+        await asyncio.wait_for(transport.eos_received.wait(), timeout=1)
+        assert not task.done()
+        message = {"message": "AddTranscript", "results": []}
+        transport._queue.put_nowait(message)
+        transport._queue.put_nowait({"message": "EndOfTranscript"})
+        await asyncio.wait_for(task, timeout=1)
+        assert final_messages == [message]
+        assert transport.closed
+    finally:
+        await client.close()

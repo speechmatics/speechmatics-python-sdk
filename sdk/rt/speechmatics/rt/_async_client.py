@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from typing import Any
 from typing import BinaryIO
 from typing import Optional
@@ -301,7 +302,15 @@ class AsyncClient(_BaseClient):
                 timeout=timeout,
             )
         except asyncio.TimeoutError as exc:
+            # The producer has stopped, but the receive loop may still be waiting
+            # for EndOfTranscript. Close the session before reporting the timeout.
+            with contextlib.suppress(Exception):
+                await self.close()
             raise TimeoutError("Transcription session timed out") from exc
+        except asyncio.CancelledError:
+            with contextlib.suppress(Exception):
+                await self.close()
+            raise
 
     async def _audio_producer(self, source: BinaryIO, chunk_size: int) -> None:
         """
