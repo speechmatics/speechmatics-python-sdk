@@ -259,19 +259,15 @@ class Transport:
             multipart_data is not None,
         )
 
-        # Override timeout if specified
-        if timeout:
-            request_timeout = aiohttp.ClientTimeout(total=timeout)
-        else:
-            request_timeout = None
-
         try:
             # Prepare request arguments
             kwargs: dict[str, Any] = {
                 "headers": headers,
                 "params": params,
-                "timeout": request_timeout,
             }
+            # Passing timeout=None disables aiohttp's session timeouts.
+            if timeout is not None:
+                kwargs["timeout"] = aiohttp.ClientTimeout(total=timeout, connect=self._conn_config.connect_timeout)
 
             if json_data:
                 kwargs["json"] = json_data
